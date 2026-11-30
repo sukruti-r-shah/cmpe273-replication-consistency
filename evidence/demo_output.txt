@@ -1,0 +1,58 @@
+
+[t+ 0.14s] ================================================================
+[t+ 0.14s] Setup: Primary :8001, Secondary :8002, replication lag = 1.0s
+[t+ 0.14s] ================================================================
+[t+ 0.14s]   client READ primary   -> stock=0  (version=0)
+[t+ 0.14s]   client READ secondary -> stock=0  (version=0)
+
+[t+ 0.14s] ================================================================
+[t+ 0.14s] TEST 1: Replication (write stock=10 to Primary)
+[t+ 0.14s] ================================================================
+[t+ 0.14s]   client WRITE primary   -> stock=10
+[t+ 0.14s]   client READ primary   -> stock=10  (version=1)
+[t+ 0.14s]   [PASS] Primary has the new value immediately
+[t+ 0.14s]   Secondary right after the write (replication still in flight):
+[t+ 0.14s]   client READ secondary -> stock=0  (version=0)
+[t+ 0.14s]   Polling Secondary until it receives the update...
+[t+ 0.15s]   client READ secondary -> stock=0  (version=0)
+[t+ 0.55s]   client READ secondary -> stock=0  (version=0)
+[t+ 0.95s]   client READ secondary -> stock=0  (version=0)
+[t+ 1.36s]   client READ secondary -> stock=10  (version=1)
+[t+ 1.36s]   [PASS] Secondary eventually received stock=10
+[t+ 1.36s]   client READ primary   -> stock=10  (version=1)
+[t+ 1.36s]   client READ secondary -> stock=10  (version=1)
+[t+ 1.36s]   [PASS] Both replicas agree: primary=10, secondary=10
+
+[t+ 1.36s] ================================================================
+[t+ 1.36s] TEST 2: Stale read (replication to Secondary paused)
+[t+ 1.36s] ================================================================
+[t+ 1.37s]   client PAUSE replication -> {'paused': True, 'pending': 0}
+[t+ 1.37s]   client WRITE primary   -> stock=9
+[t+ 1.37s]   replication status        -> {'paused': True, 'pending': 1}
+[t+ 1.37s]   client READ primary   -> stock=9  (version=2)
+[t+ 1.37s]   client READ secondary -> stock=10  (version=1)
+[t+ 2.37s]   client READ primary   -> stock=9  (version=2)
+[t+ 2.38s]   client READ secondary -> stock=10  (version=1)
+[t+ 3.38s]   client READ primary   -> stock=9  (version=2)
+[t+ 3.38s]   client READ secondary -> stock=10  (version=1)
+[t+ 4.38s]   [PASS] Primary returns 9
+[t+ 4.38s]   [PASS] Secondary still returns 10 for 3+ seconds -> STALE READ
+
+[t+ 4.38s] ================================================================
+[t+ 4.38s] TEST 3: Recovery and convergence (replication resumed)
+[t+ 4.38s] ================================================================
+[t+ 4.39s]   client RESUME replication -> {'paused': False, 'pending': 1}
+[t+ 4.39s]   Polling Secondary until it catches up...
+[t+ 4.39s]   client READ secondary -> stock=10  (version=1)
+[t+ 4.79s]   client READ secondary -> stock=10  (version=1)
+[t+ 5.20s]   client READ secondary -> stock=10  (version=1)
+[t+ 5.61s]   client READ secondary -> stock=9  (version=2)
+[t+ 5.61s]   [PASS] Secondary eventually updated to 9
+[t+ 5.61s]   replication status        -> {'paused': False, 'pending': 0}
+[t+ 5.61s]   client READ primary   -> stock=9  (version=2)
+[t+ 5.61s]   client READ secondary -> stock=9  (version=2)
+[t+ 5.61s]   [PASS] Replicas converged: primary=9, secondary=9
+
+[t+ 5.61s] ================================================================
+[t+ 5.61s] ALL TESTS PASSED
+[t+ 5.61s] ================================================================
